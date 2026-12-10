@@ -9,7 +9,7 @@ const TOKEN_KEY = "kaizen.sync-token";
 // Renew a little before Google says it expires.
 const MARGIN_MS = 60 * 1000;
 
-export const clientId = () => import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
+export const clientId = () => process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 export const isConfigured = () => !!clientId();
 
 let scriptPromise;

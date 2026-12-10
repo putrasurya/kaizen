@@ -19,7 +19,7 @@ const AFTER_CHANGE_MS = 4000;
 const EVERY_MS = 3 * 60 * 1000;
 const MIN_GAP_MS = 30 * 1000;
 
-const appKey = () => import.meta.env.VITE_STORAGEKEY;
+const appKey = () => process.env.NEXT_PUBLIC_STORAGEKEY;
 const settingsKey = () => `${appKey()}.sync`;
 const metaKey = () => `${appKey()}.sync-meta`;
 export const keptKey = () => `${appKey()}.before-sync`;

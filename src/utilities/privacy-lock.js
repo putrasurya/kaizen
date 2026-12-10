@@ -6,7 +6,7 @@
 // account or server, so a forgotten PIN can't be recovered; the only way back
 // in is erasing all data, which the user agrees to when setting it up.
 //
-// Stored apart from the app state, under `${VITE_STORAGEKEY}.lock`, so it's
+// Stored apart from the app state, under `${NEXT_PUBLIC_STORAGEKEY}.lock`, so it's
 // read before the app renders and survives app-state migrations.
 
 export const PIN_LENGTH = 4;
@@ -22,7 +22,7 @@ export const RELOCK_OPTIONS = [
 ];
 const RELOCK_VALUES = RELOCK_OPTIONS.map((option) => option.value);
 
-const appKey = () => import.meta.env.VITE_STORAGEKEY;
+const appKey = () => process.env.NEXT_PUBLIC_STORAGEKEY;
 export const lockKey = () => `${appKey()}.lock`;
 
 export const isValidPin = (pin) => typeof pin === "string" && new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin);

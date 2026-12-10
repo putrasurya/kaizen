@@ -66,7 +66,7 @@ Object.defineProperty(window, 'matchMedia', {
 window.HTMLMediaElement.prototype.play = vi.fn();
 window.HTMLMediaElement.prototype.pause = vi.fn();
 
-// Mirrors getAlarm() in src/index.jsx, which normally creates this element at
+// Mirrors getAlarm() in src/ClientApp.jsx, which normally creates this element at
 // app startup. Components render in isolation in tests, so provide it globally.
 beforeEach(() => {
   if (!document.getElementById('buzzbuzz')) {

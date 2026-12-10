@@ -46,7 +46,7 @@ function readState() {
 }
 
 function readPersistedState() {
-  return JSON.parse(window.localStorage.getItem(import.meta.env.VITE_STORAGEKEY));
+  return JSON.parse(window.localStorage.getItem(process.env.NEXT_PUBLIC_STORAGEKEY));
 }
 
 describe('store reducer (via StoreProvider)', () => {
@@ -168,7 +168,7 @@ describe('copyTimer', () => {
 });
 
 describe('loadState (persistence and migration)', () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
   const legacy = {
     timers: [
       { id: 1700000000000, title: 'Deep Work', seconds: 3600, secondsSpent: 1200, initial: 3600, reps: 4 },
@@ -270,7 +270,7 @@ describe('loadState (persistence and migration)', () => {
 });
 
 describe('v3: notes per day and todos', () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
   const v2 = {
     version: 2,
     timers: [{ id: 10, day: 'mon', title: 'Gym', seconds: 600, secondsSpent: 0, initial: 600, reps: 0 }],
@@ -374,7 +374,7 @@ describe('isTodoDone', () => {
 });
 
 describe('habits', () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
   function HabitHarness() {
     const ctx = useContext(store);
@@ -495,7 +495,7 @@ describe('habits', () => {
 });
 
 describe('journal', () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
   function JournalHarness() {
     const ctx = useContext(store);
@@ -538,7 +538,7 @@ describe('journal', () => {
 });
 
 describe('routine auto tap', () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
   const NOW = new Date(2026, 9, 6, 9, 0).getTime(); // Tue 09:00
 
   beforeEach(() => {
@@ -642,7 +642,7 @@ describe('backup round trip', () => {
 });
 
 describe('every-day reminders', () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
   test('keep their "every" day on load instead of moving to today', () => {
     window.localStorage.setItem(KEY, JSON.stringify({
@@ -668,7 +668,7 @@ describe('every-day reminders', () => {
 });
 
 describe('v9: focus log', () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
   const timer = (id, day, title, seconds, repsOn) => ({ id, day, title, seconds, secondsSpent: 0, initial: seconds, reps: 0, repsOn });
 
   test('is filled in from the rounds already counted, grouping weekday copies by name', () => {

@@ -33,7 +33,7 @@ describe("App", () => {
 });
 
 describe("App shared day", () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
   // Only Date is faked; userEvent and antd need real timers. 2026-10-02 is a Friday.
   beforeEach(() => {

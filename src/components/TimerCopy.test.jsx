@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import AppTimer from './AppTimer';
 import { renderWithDay, pickDay } from '../test-utils/renderWithDay';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
 // 2026-10-02 is a Friday. Only Date is faked; userEvent and antd need real timers.
 const focus = { id: 1, day: 'fri', title: 'Focus', seconds: 3600, initial: 3600, secondsSpent: 600, reps: 3 };

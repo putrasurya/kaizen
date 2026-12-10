@@ -21,3 +21,12 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# serwist (built service worker)
+public/sw*
+public/swe-worker*

@@ -4,7 +4,7 @@ import App from '../App';
 import { StoreProvider, stateFromBackup, STATE_VERSION } from '../redux/store';
 import { lockKey } from '../utilities/privacy-lock';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
 const current = {
   version: STATE_VERSION, timers: [], embeds: [],

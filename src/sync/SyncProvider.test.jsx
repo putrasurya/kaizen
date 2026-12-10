@@ -61,7 +61,7 @@ vi.mock('./drive', async () => {
   };
 });
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 const driveDoc = () => JSON.parse([...fake.files.values()][0].content);
 const allText = () => [...fake.files.values()].map((f) => f.content).join('');
 const driveHas = (text) => [...fake.files.values()].some((f) => f.content.includes(text));

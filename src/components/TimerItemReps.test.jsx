@@ -52,7 +52,7 @@ test('reps from another day don\'t count today, but count towards the total', as
   await user.click(screen.getByText('incrementReps'));
 
   expect(screen.getByText('1 rep today · 1 min')).toBeInTheDocument();
-  const saved = JSON.parse(window.localStorage.getItem(import.meta.env.VITE_STORAGEKEY)).timers[0];
+  const saved = JSON.parse(window.localStorage.getItem(process.env.NEXT_PUBLIC_STORAGEKEY)).timers[0];
   expect(saved).toMatchObject({ reps: 2, repsOn: { '2026-10-09': 1, '2026-10-10': 1 } });
 });
 

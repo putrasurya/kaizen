@@ -10,7 +10,7 @@ export function getAlarm() {
   if (!audio) {
     audio = document.createElement("audio");
     audio.id = ID;
-    audio.src = `${import.meta.env.VITE_BUZZ_WAV ?? ""}`;
+    audio.src = `${process.env.NEXT_PUBLIC_BUZZ_WAV ?? ""}`;
     audio.preload = "auto";
     audio.hidden = true;
     document.body.append(audio);

@@ -5,7 +5,7 @@ import { StoreProvider, store, STATE_VERSION } from '../redux/store';
 
 // What a timer writes to the focus log: real focused time and finished rounds,
 // never break time, and never the same seconds twice.
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 const T0 = new Date(2026, 9, 28, 9, 0, 0).getTime(); // Wednesday
 const POMODORO = { breakSeconds: 5 * 60, longBreakSeconds: 15 * 60, longEvery: 4, autoBreak: true };
 
