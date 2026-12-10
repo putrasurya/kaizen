@@ -11,13 +11,18 @@
     "next": "^16.5.1",
     "@serwist/next": "^9.6.0",
     "serwist": "^9.6.0",
-    "@serwist/window": "^9.6.0"
+    "@serwist/window": "^9.6.0",
+    "next-auth": "5.0.0-beta.32",
+    "drizzle-orm": "^0.45.4",
+    "@neondatabase/serverless": "^1.2.2"
   },
   "scripts": {
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "browserslist": {
     "production": [
@@ -42,6 +47,8 @@
     "@vitejs/plugin-react": "^6.1.0",
     "jsdom": "^30.0.1",
     "vite": "^8.2.2",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "drizzle-kit": "^0.31.11",
+    "@electric-sql/pglite": "^0.6.3"
   }
 }

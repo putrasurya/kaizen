@@ -4,67 +4,49 @@ import userEvent from '@testing-library/user-event';
 import { StoreProvider, store, STATE_VERSION } from '../redux/store';
 import { SyncProvider } from './SyncProvider';
 import SyncSettings, { SyncButton, ago } from '../components/SyncSettings';
+import { memoryRepo } from '../../lib/sync-store.test-utils';
 
-// Google is replaced by an in-memory Drive and a sign-in we control.
-const auth = vi.hoisted(() => ({ token: null, configured: true }));
-const fake = vi.hoisted(() => ({ files: new Map(), nextId: 1, expired: false, slow: null }));
+// The server is replaced by its real merge on an in-memory table, and
+// sign-in by one we control.
+const auth = vi.hoisted(() => ({ signedIn: false, configured: true }));
+const fake = vi.hoisted(() => ({ repo: null, slow: null }));
 
-vi.mock('./google-auth', () => ({
+vi.mock('./session', () => ({
   isConfigured: () => auth.configured,
-  savedToken: () => auth.token,
+  currentUser: async () => (auth.signedIn ? { email: 'putra@example.com', name: 'Putra' } : null),
   signIn: vi.fn(async () => {
-    auth.token = 'token';
-    fake.expired = false;
-    return 'token';
+    auth.signedIn = true;
   }),
   signOut: vi.fn(async () => {
-    auth.token = null;
+    auth.signedIn = false;
   }),
-  forgetToken: () => {
-    auth.token = null;
-  },
 }));
 
-vi.mock('./drive', async () => {
-  const { AuthError, DriveError } = await vi.importActual('./drive');
+vi.mock('./server', async () => {
+  const { AuthError, ServerError } = await vi.importActual('./server');
+  const { saveDoc } = await vi.importActual('../../lib/sync-store');
   const check = () => {
-    if (fake.expired) throw new AuthError('expired');
+    if (!auth.signedIn) throw new AuthError('Signed out.');
   };
   return {
     AuthError,
-    DriveError,
-    syncFileName: (deviceId) => `kaizen-sync-${deviceId}.json`,
-    async findSyncFiles() {
+    ServerError,
+    async loadDoc() {
       check();
-      return [...fake.files.entries()].map(([id, f]) => ({ id, name: f.name, createdTime: f.created, modifiedTime: new Date().toISOString() }));
+      return (await fake.repo.get('u'))?.doc ?? null;
     },
-    async downloadSyncFile(_t, id) {
-      check();
-      return JSON.parse(fake.files.get(id).content);
-    },
-    async createSyncFile(_t, name, content) {
-      check();
-      const id = `f${fake.nextId++}`;
-      fake.files.set(id, { name, content: JSON.stringify(content), created: new Date(Date.UTC(2026, 0, 1) + fake.nextId).toISOString() });
-      return { id };
-    },
-    async updateSyncFile(_t, id, content) {
+    async saveDoc(doc) {
       check();
       if (fake.slow) await fake.slow();
-      fake.files.get(id).content = JSON.stringify(content);
-      return { id };
+      return saveDoc(fake.repo, 'u', JSON.parse(JSON.stringify(doc)));
     },
-    async deleteSyncFile(_t, id) {
-      fake.files.delete(id);
-    },
-    whoAmI: async () => 'putra@example.com',
   };
 });
 
 const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
-const driveDoc = () => JSON.parse([...fake.files.values()][0].content);
-const allText = () => [...fake.files.values()].map((f) => f.content).join('');
-const driveHas = (text) => [...fake.files.values()].some((f) => f.content.includes(text));
+const serverDoc = () => fake.repo.rows.get('u')?.doc ?? null;
+const allText = () => JSON.stringify(serverDoc() ?? {});
+const serverHas = (text) => allText().includes(text);
 
 function seed(parts) {
   window.localStorage.setItem(KEY, JSON.stringify({ version: STATE_VERSION, timers: [], notes: [], todos: [], habits: [], journal: {}, milestones: [], focus: {}, embeds: [], ...parts }));
@@ -99,21 +81,19 @@ function renderApp() {
 }
 
 async function turnOn(user) {
-  await user.click(screen.getByRole('button', { name: 'Sync with Google Drive' }));
+  await user.click(screen.getByRole('button', { name: 'Sync your devices' }));
   await user.click(await screen.findByRole('button', { name: /Sign in with Google/ }));
   await screen.findByText(/Last synced just now/);
 }
 
 beforeEach(() => {
-  auth.token = null;
+  auth.signedIn = false;
   auth.configured = true;
-  fake.files.clear();
-  fake.nextId = 1;
-  fake.expired = false;
+  fake.repo = memoryRepo();
   fake.slow = null;
 });
 
-test('without a Google client ID there is no sync button', () => {
+test('with sync turned off in the build there is no sync button', () => {
   auth.configured = false;
   renderApp();
   expect(screen.queryByRole('button', { name: /sync/i })).not.toBeInTheDocument();
@@ -125,26 +105,27 @@ test('signing in uploads this device\'s data, and later changes follow by themse
   await turnOn(user);
 
   expect(screen.getByText('putra@example.com')).toBeInTheDocument();
-  expect(driveHas('Before sync')).toBe(true);
-  expect(driveDoc()).toMatchObject({ app: 'kaizen-sync', stateVersion: STATE_VERSION });
+  expect(serverHas('Before sync')).toBe(true);
+  expect(serverDoc()).toMatchObject({ app: 'kaizen-sync', stateVersion: STATE_VERSION });
 
   await user.click(screen.getByText('write'));
-  await waitFor(() => expect(driveHas('Written here')).toBe(true));
+  await waitFor(() => expect(serverHas('Written here')).toBe(true));
 });
 
-test('a second device with its own data is asked, and "Use the data in Google Drive" keeps a copy aside', async () => {
-  // Drive already has another device's data.
+test('a second device with its own data is asked, and "Use the data in your account" keeps a copy aside', async () => {
+  // The server already has another device's data.
   seed({ journal: { '2026-10-26': 'From the laptop' } });
   const first = renderApp();
   await turnOn(first);
   document.body.innerHTML = '';
   window.localStorage.clear();
+  auth.signedIn = false;
 
   seed({ journal: { '2026-10-28': 'Phone only' } });
   const user = renderApp();
-  await user.click(screen.getByRole('button', { name: 'Sync with Google Drive' }));
+  await user.click(screen.getByRole('button', { name: 'Sync your devices' }));
   await user.click(await screen.findByRole('button', { name: /Sign in with Google/ }));
-  expect(await screen.findByText(/Google Drive already has Kaizen data/)).toBeInTheDocument();
+  expect(await screen.findByText(/Your account already has Kaizen data/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Sync needs attention' })).toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -154,18 +135,18 @@ test('a second device with its own data is asked, and "Use the data in Google Dr
   expect(JSON.parse(window.localStorage.getItem(`${KEY}.before-sync`)).journal).toEqual({ '2026-10-28': 'Phone only' });
 });
 
-test('when Google access runs out, sync waits for a tap and nothing is lost', async () => {
+test('when the session runs out, sync waits for a tap and nothing is lost', async () => {
   const user = renderApp();
   await turnOn(user);
 
-  fake.expired = true;
+  auth.signedIn = false;
   await user.click(screen.getByText('note'));
-  expect(await screen.findByText('Google sign-in has run out')).toBeInTheDocument();
-  expect(driveHas('Drink water')).toBe(false);
+  expect(await screen.findByText("You're signed out")).toBeInTheDocument();
+  expect(serverHas('Drink water')).toBe(false);
 
   await user.click(screen.getByRole('button', { name: 'Continue syncing' }));
   await screen.findByText(/Last synced just now/);
-  expect(driveHas('Drink water')).toBe(true);
+  expect(serverHas('Drink water')).toBe(true);
 });
 
 test('if the app\'s data vanishes all at once, that is not synced as deleting everything', async () => {
@@ -174,10 +155,10 @@ test('if the app\'s data vanishes all at once, that is not synced as deleting ev
   await turnOn(user);
 
   await user.click(screen.getByText('wipe'));
-  // The next sync takes everything back from Drive instead.
+  // The next sync takes everything back from the server instead.
   await waitFor(() => expect(screen.getByTestId('notes')).toHaveTextContent('one,two'));
   expect(screen.getByTestId('journal')).toHaveTextContent('kept');
-  expect(driveHas('"one"')).toBe(true);
+  expect(serverHas('"one"')).toBe(true);
 });
 
 test('a wipe is caught even when there are only journal entries (no timers or notes)', async () => {
@@ -222,8 +203,8 @@ test('turning sync off keeps the data and signs out', async () => {
   const dialog = title.closest('[role="dialog"]');
   await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
   expect(await screen.findByRole('button', { name: /Sign in with Google/ })).toBeInTheDocument();
-  expect(auth.token).toBeNull();
-  expect(fake.files.size).toBe(1);
+  expect(auth.signedIn).toBe(false);
+  expect(fake.repo.rows.size).toBe(1);
 });
 
 test('ago() reads like a person would say it', () => {

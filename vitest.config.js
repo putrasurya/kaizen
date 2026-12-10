@@ -25,6 +25,7 @@ export default defineConfig({
     },
     globals: true,
     setupFiles: ['./src/setupTests.js'],
+    include: ['src/**/*.test.{js,jsx}', 'lib/**/*.test.{js,jsx}'],
     exclude: ['**/node_modules/**', '**/.next/**'],
   },
 });

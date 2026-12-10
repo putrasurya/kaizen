@@ -24,11 +24,11 @@ export function ago(then, now) {
 }
 
 // Header button: a cloud, spinning while syncing, with a dot when sync needs
-// a tap. Hidden in copies of Kaizen without a Google client ID.
+// a tap. Hidden in copies of Kaizen built without the server (NEXT_PUBLIC_SYNC=off).
 export function SyncButton({ onClick }) {
   const { configured, enabled, status } = useSync();
   if (!configured) return null;
-  const label = !enabled ? "Sync with Google Drive" : ATTENTION.has(status) ? "Sync needs attention" : "Sync";
+  const label = !enabled ? "Sync your devices" : ATTENTION.has(status) ? "Sync needs attention" : "Sync";
   return (
     <Badge dot={ATTENTION.has(status)} color="gold" offset={[-6, 6]}>
       <Button
@@ -43,13 +43,13 @@ export function SyncButton({ onClick }) {
 }
 
 function JoinChoice({ onChoose }) {
-  const [choice, setChoice] = useState("drive");
+  const [choice, setChoice] = useState("server");
   return (
     <div className={styles.choice}>
-      <Paragraph strong>Google Drive already has Kaizen data, and so does this device.</Paragraph>
+      <Paragraph strong>Your account already has Kaizen data, and so does this device.</Paragraph>
       <Radio.Group value={choice} onChange={(e) => setChoice(e.target.value)} className={styles.options}>
-        <Radio value="drive">
-          <Text>Use the data in Google Drive</Text>
+        <Radio value="server">
+          <Text>Use the data in your account</Text>
           <Paragraph type="secondary" className={styles.optionNote}>
             Best for a second device. What&apos;s on this device is replaced.
           </Paragraph>
@@ -82,8 +82,8 @@ function Status() {
         <Alert
           type="warning"
           showIcon
-          message="Google sign-in has run out"
-          description="It lasts about an hour. Your changes are safe here and sync once you continue."
+          message="You're signed out"
+          description="Your changes are safe here and sync once you sign in again."
           action={
             <Button size="small" type="primary" onClick={syncNow}>
               Continue syncing
@@ -123,7 +123,7 @@ function Status() {
   }
 }
 
-// The data this device had before it joined Drive, kept aside.
+// The data this device had before it joined the account's data, kept aside.
 function KeptCopy() {
   const { hasKeptCopy, keptCopy, forgetKeptCopy } = useSync();
   if (!hasKeptCopy) return null;
@@ -176,19 +176,19 @@ function SyncSettings({ open, onClose }) {
   const handleTurnOff = () => {
     Modal.confirm({
       title: "Turn off sync on this device?",
-      content: "This device stops syncing. Your data stays here and in Google Drive, and your other devices keep syncing.",
+      content: "This device stops syncing and signs out. Your data stays here and in your account, and your other devices keep syncing.",
       okText: "Turn off",
       onOk: turnOff,
     });
   };
 
   return (
-    <Modal open={open} onCancel={onClose} footer={null} title="Sync with Google Drive" width={480}>
+    <Modal open={open} onCancel={onClose} footer={null} title="Sync your devices" width={480}>
       {!enabled ? (
         <>
           <Paragraph>
-            Keep Kaizen the same on your phone and computer. Your data is saved in a hidden Kaizen folder in your own
-            Google Drive: Kaizen can&apos;t see your other files, and the folder doesn&apos;t show up in Drive.
+            Keep Kaizen the same on your phone and computer. Sign in with Google and your data is saved to your Kaizen
+            account. Kaizen still works offline: changes sync when you&apos;re back online.
           </Paragraph>
           <Paragraph type="secondary">Your PIN lock stays separate on each device.</Paragraph>
           {message && <Alert type="error" showIcon message={message} className={styles.alert} />}
