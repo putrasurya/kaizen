@@ -7,7 +7,7 @@ import { useSync } from "../sync/SyncProvider";
 
 const { Title, Paragraph, Text } = Typography;
 
-const storageKey = () => import.meta.env.VITE_STORAGEKEY;
+const storageKey = () => process.env.NEXT_PUBLIC_STORAGEKEY;
 const lastExportKey = () => `${storageKey()}.last-export`;
 const beforeImportKey = () => `${storageKey()}.before-import`;
 

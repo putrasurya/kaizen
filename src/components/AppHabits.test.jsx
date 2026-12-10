@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import AppHabits from './AppHabits';
 import { renderWithDay, pickDay } from '../test-utils/renderWithDay';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
 // Only Date is faked; userEvent and antd need real timers. 2026-10-02 is a
 // Friday, in the Monday-first week 2026-09-28 .. 2026-10-04.

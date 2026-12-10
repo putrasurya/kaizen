@@ -35,7 +35,7 @@ test('renders one TimerItem per added timer and sums totalHour across them', asy
 });
 
 describe('day view', () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
   // Fake only Date: userEvent and antd still need real timers. 2026-10-02 is a
   // Friday.

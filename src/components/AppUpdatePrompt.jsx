@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Button, notification } from "antd";
-import { useRegisterSW } from "virtual:pwa-register/react";
+import { useRegisterSW } from "../pwa/useRegisterSW";
 
 const NOTIFICATION_KEY = "app-update";
 

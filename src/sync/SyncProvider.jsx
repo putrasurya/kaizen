@@ -1,25 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { normalizeState, store, STATE_VERSION } from "../redux/store";
-import * as drive from "./drive";
-import { AuthError } from "./drive";
+import * as server from "./server";
+import { AuthError } from "./server";
 import { applyChanges, emptyMeta, hasData, itemCount, materialize, merge, recordLocal } from "./engine";
 import { newId, syncOnce, SyncSpaceError } from "./cycle";
-import { forgetToken, isConfigured, savedToken, signIn, signOut } from "./google-auth";
+import { currentUser, isConfigured, signIn, signOut } from "./session";
 
-// Syncs the app with Google Drive while sync is on:
+// Syncs the app with Kaizen's server while sync is on:
 //   - when the app opens or comes back to the screen (at most every 30 s),
 //   - a few seconds after a change worth sharing (and again right after a
 //     sync that was already running when the change came),
 //   - when the app goes to the background with changes not sent yet,
 //   - every few minutes while it's open, to pick up other devices' changes.
 // Signing in needs a tap (browsers block the pop-up otherwise), so when the
-// hour-long Google access runs out, syncing waits for "Continue syncing".
+// session runs out (after months unused), syncing waits for "Continue syncing".
 
 const AFTER_CHANGE_MS = 4000;
 const EVERY_MS = 3 * 60 * 1000;
 const MIN_GAP_MS = 30 * 1000;
 
-const appKey = () => import.meta.env.VITE_STORAGEKEY;
+const appKey = () => process.env.NEXT_PUBLIC_STORAGEKEY;
 const settingsKey = () => `${appKey()}.sync`;
 const metaKey = () => `${appKey()}.sync-meta`;
 export const keptKey = () => `${appKey()}.before-sync`;
@@ -57,7 +57,7 @@ export function SyncProvider({ children, afterChangeMs = AFTER_CHANGE_MS }) {
   const { fullState, applySync } = useContext(store);
   const configured = isConfigured();
   const [settings, setSettings] = useState(() => readStored(settingsKey()) ?? { enabled: false, email: null, lastSyncedAt: null });
-  const [status, setStatus] = useState(() => (settings.enabled ? (savedToken() ? "idle" : "needs-sign-in") : "off"));
+  const [status, setStatus] = useState(() => (settings.enabled ? "idle" : "off"));
   const [message, setMessage] = useState(null);
   const [hasKeptCopy, setHasKeptCopy] = useState(() => !!readStored(keptKey()));
 
@@ -106,7 +106,7 @@ export function SyncProvider({ children, afterChangeMs = AFTER_CHANGE_MS }) {
     // Everything vanished at once (storage cleared or unreadable) while the
     // sync copy still had several things: never sync that as "delete
     // everything". Start over instead, so the next sync takes the data back
-    // from Drive. (Changes are recorded one at a time, so deleting your last
+    // from the server. (Changes are recorded one at a time, so deleting your last
     // item yourself goes from one thing to none and is a normal delete.)
     if (!hasData(state) && itemCount(materialize(meta.current)) > 1) {
       saveMeta({ ...emptyMeta(meta.current.deviceId), clock: meta.current.clock });
@@ -130,20 +130,11 @@ export function SyncProvider({ children, afterChangeMs = AFTER_CHANGE_MS }) {
       lastTry.current = Date.now();
       clearTimeout(later.current);
       try {
-        let token = savedToken();
-        if (!token) {
-          if (!interactive) {
-            setStatus("needs-sign-in");
-            return;
-          }
-          token = await signIn(readStored(settingsKey())?.email);
-        }
         setStatus("syncing");
         setMessage(null);
         if (!meta.current) saveMeta(emptyMeta(newId()));
-        const result = await syncOnce({
-          token,
-          drive,
+        const run = () => syncOnce({
+          server,
           stateVersion: STATE_VERSION,
           join,
           local: {
@@ -173,6 +164,15 @@ export function SyncProvider({ children, afterChangeMs = AFTER_CHANGE_MS }) {
             },
           },
         });
+        let result;
+        try {
+          result = await run();
+        } catch (error) {
+          // Signed out: after a tap ("Continue syncing"), sign in and go on.
+          if (!(error instanceof AuthError) || !interactive) throw error;
+          await signIn();
+          result = await run();
+        }
         if (result.status === "synced") {
           saveSettings({ lastSyncedAt: Date.now() });
           setStatus("idle");
@@ -181,7 +181,6 @@ export function SyncProvider({ children, afterChangeMs = AFTER_CHANGE_MS }) {
         }
       } catch (error) {
         if (error instanceof AuthError) {
-          forgetToken();
           setStatus("needs-sign-in");
         } else if (error?.status === 0) {
           setStatus("offline");
@@ -239,26 +238,24 @@ export function SyncProvider({ children, afterChangeMs = AFTER_CHANGE_MS }) {
 
   const turnOn = useCallback(async () => {
     setMessage(null);
-    let token;
+    let user = null;
     try {
-      token = await signIn(settings.email);
+      user = await currentUser().catch(() => null);
+      if (!user) {
+        await signIn();
+        user = await currentUser().catch(() => null);
+      }
     } catch (error) {
       setMessage(error.message);
       return;
     }
-    let email = null;
-    try {
-      email = await drive.whoAmI(token);
-    } catch {
-      // Shown without the address.
-    }
-    saveSettings({ enabled: true, email });
+    saveSettings({ enabled: true, email: user?.email ?? null });
     await syncRef.current({ interactive: true });
-  }, [settings.email, saveSettings]);
+  }, [saveSettings]);
 
   const turnOff = useCallback(async () => {
     clearTimeout(later.current);
-    await signOut(savedToken());
+    await signOut().catch(() => {});
     saveSettings({ enabled: false });
     setStatus("off");
     setMessage(null);

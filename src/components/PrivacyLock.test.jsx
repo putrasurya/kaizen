@@ -4,7 +4,7 @@ import App from '../App';
 import { StoreProvider } from '../redux/store';
 import { createLock, lockKey } from '../utilities/privacy-lock';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
 function renderApp() {
   const user = userEvent.setup();

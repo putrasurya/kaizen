@@ -122,7 +122,7 @@ test(
 );
 
 describe('in the background', () => {
-  const KEY = import.meta.env.VITE_STORAGEKEY;
+  const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
   const T0 = new Date(2026, 9, 10, 9, 0, 0).getTime();
   let visibility = 'visible';
 

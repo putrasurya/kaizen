@@ -6,7 +6,7 @@ const setNeedRefresh = vi.fn();
 const updateServiceWorker = vi.fn();
 let needRefresh = false;
 
-vi.mock('virtual:pwa-register/react', () => ({
+vi.mock('../pwa/useRegisterSW', () => ({
   useRegisterSW: () => ({
     needRefresh: [needRefresh, setNeedRefresh],
     offlineReady: [false, vi.fn()],

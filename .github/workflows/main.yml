@@ -1,4 +1,4 @@
-name: Production Build
+name: CI
 on:
   pull_request:
   push:
@@ -7,35 +7,25 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     strategy:
       matrix:
         node-version: [22.x]
-        
+
     steps:
-    - uses: actions/checkout@v1
+    - uses: actions/checkout@v4
     - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v1
+      uses: actions/setup-node@v4
       with:
         node-version: ${{ matrix.node-version }}
+        cache: npm
     - name: Npm Install
-      run: |
-        npm install
+      run: npm ci
     - name: Unit Tests
-      run: |
-        npm run test
+      run: npm test
+    # Deploys go through Vercel's GitHub integration (it has the secrets and
+    # runs migrations); this only checks that the app builds.
     - name: Production Build
       env:
-        VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
-      run: |
-        npm run build
-    - name: Deploy to S3
-      uses: jakejarvis/s3-sync-action@master
-      with:
-        args: --acl public-read --delete
-      env:
-        AWS_S3_BUCKET: ${{ secrets.AWS_PRODUCTION_BUCKET_NAME }}
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        AWS_REGION: ${{ secrets.AWS_REGION }}
-        SOURCE_DIR: "build"
+        AUTH_SECRET: ci-build-only
+      run: npm run build

@@ -1,6 +1,6 @@
 import { checkPin, createLock, eraseAllData, isValidPin, lockKey, readLock, triesLeft, withFailure, withSuccess } from './privacy-lock';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
 test('a lock stores a salted hash, never the PIN, and checks it', async () => {
   const lock = await createLock('1234', 60000);

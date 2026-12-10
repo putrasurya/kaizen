@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import Milestones from './Milestones';
 import { StoreProvider, loadState, STATE_VERSION } from '../redux/store';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
 // Saturday 2026-10-10.
 beforeEach(() => {

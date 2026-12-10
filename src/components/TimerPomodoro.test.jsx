@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import TimerItem from './TimerItem';
 import { StoreProvider, store, STATE_VERSION } from '../redux/store';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 const T0 = new Date(2026, 9, 10, 9, 0, 0).getTime(); // Saturday
 const POMODORO = { breakSeconds: 5 * 60, longBreakSeconds: 15 * 60, longEvery: 4, autoBreak: true };
 

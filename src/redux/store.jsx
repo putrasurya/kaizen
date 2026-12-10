@@ -327,7 +327,7 @@ function persist(storageKey, state) {
 }
 
 // Reads, validates and (once) migrates the persisted state. Never throws.
-export function loadState(storageKey = import.meta.env.VITE_STORAGEKEY, today = getTodayKey()) {
+export function loadState(storageKey = process.env.NEXT_PUBLIC_STORAGEKEY, today = getTodayKey()) {
   let raw;
   try {
     raw = window.localStorage.getItem(storageKey);
@@ -780,7 +780,7 @@ function reducer(state, action) {
     }
   }
 
-  persist(import.meta.env.VITE_STORAGEKEY, updatedState);
+  persist(process.env.NEXT_PUBLIC_STORAGEKEY, updatedState);
 
   return updatedState;
 }

@@ -5,7 +5,7 @@ import TimerItem from './TimerItem';
 import { StoreProvider, store, STATE_VERSION } from '../redux/store';
 import { mockViewportWidth } from '../test-utils/mockViewport';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 const entry = (seconds, rounds) => ({ 'deep work': { title: 'Deep work', seconds, rounds } });
 
 // Today is Wednesday 28 Oct 2026. "Deep work" is planned Mon to Fri.

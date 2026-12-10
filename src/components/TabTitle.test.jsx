@@ -5,7 +5,7 @@ import TabTitle from './TabTitle';
 import { StoreProvider, store, STATE_VERSION } from '../redux/store';
 import { PrivacyProvider } from '../redux/privacy';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 const DEFAULT = 'Kaizen: Your companion for continuous productivity.';
 
 function Live() {

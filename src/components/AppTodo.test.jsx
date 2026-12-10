@@ -3,7 +3,7 @@ import AppTodo from './AppTodo';
 import { renderWithDay, dayRadio, pickDay } from '../test-utils/renderWithDay';
 import { mockViewportWidth } from '../test-utils/mockViewport';
 
-const KEY = import.meta.env.VITE_STORAGEKEY;
+const KEY = process.env.NEXT_PUBLIC_STORAGEKEY;
 
 // Only Date is faked; userEvent and antd need real timers. 2026-10-02 is a
 // Friday, in the Monday-first week 2026-09-28 .. 2026-10-04.

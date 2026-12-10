@@ -271,7 +271,7 @@ function mergeCell(kind, a, b) {
   return JSON.stringify(a.v ?? null) >= JSON.stringify(b.v ?? null) ? a : b;
 }
 
-// Merges another copy (`other`, from Drive) into this device's meta.
+// Merges another copy (`other`, from the server) into this device's meta.
 // Device-only values stay as they are here.
 export function merge(meta, other) {
   const deleted = { ...meta.deleted };
@@ -306,7 +306,7 @@ export function merge(meta, other) {
   return { ...meta, clock, cells, records, deleted };
 }
 
-// Joining Drive with "combine both": the same record on both sides (same
+// Joining the server's data with "combine both": the same record on both sides (same
 // id, so both came from the same backup) keeps the larger count instead of
 // adding them up. Focus time isn't tied to a record (it's by activity name),
 // so it adds up. Applied to this device's meta before merging.
@@ -334,7 +334,7 @@ export function preferLarger(meta, other) {
 // What changed on this device between `base` and `after` (both its own
 // copies), laid on top of `target`: new values, this device's added counts,
 // tap times, new and deleted records. Used when the merged copy isn't built
-// on `base` (joining Drive), so changes made during that sync still count.
+// on `base` (joining the server's data), so changes made during that sync still count.
 export function applyChanges(target, base, after) {
   const device = after.deviceId;
   const cells = { ...target.cells };
@@ -417,7 +417,7 @@ export function materialize(meta) {
   return state;
 }
 
-// What goes to Drive: everything except device-only values.
+// What goes to the server: everything except device-only values.
 export function toShared(meta) {
   const cells = {};
   for (const [key, cell] of Object.entries(meta.cells)) {

@@ -31,17 +31,17 @@ One **day picker** drives the whole page. Today is selected by default, and a do
 ### Keep it private and safe
 
 - **Privacy lock** (🔒 in the header): An optional 4-digit PIN that hides Kaizen when you open it or come back to it (immediately, after 1 minute or after 5 minutes). The screen is covered as soon as you leave the app, and running timers keep going underneath. After 5 wrong tries each further one means a wait, starting at 30 seconds. A forgotten PIN can't be recovered: the only way back in is erasing all Kaizen data on the device, which you agree to when setting it up.
-- **Sync with Google Drive** (☁️ in the header): Sign in with Google to keep Kaizen the same on all your devices. Data goes into a hidden Kaizen folder in your own Drive (scope `drive.appdata`): Kaizen can't see your other files and there's no Kaizen server. It syncs when the app opens or comes back on screen, a few seconds after a change, and every few minutes. The same thing edited on two devices keeps the latest edit, while counts (reps, focus time, routine taps) from both devices add up. Deleted items stay deleted (a backup restored with sync on comes back as new items). Each round's progress and the PIN lock stay on each device. Each device writes its own file in that folder and reads the others', so uploads never overwrite each other. A second device that already has data asks whether to use Drive's data or combine both (the same item on both keeps the higher count); either way its data is kept aside first and can be downloaded as a backup from the sync screen. Google's sign-in lasts about an hour without a server, so after that syncing waits for a tap on "Continue syncing".
+- **Sync your devices** (☁️ in the header): Sign in with Google to keep Kaizen the same on all your devices. Kaizen still works fully offline: every change is saved on the device first and synced when the app opens or comes back on screen, a few seconds after a change, and every few minutes. The same thing edited on two devices keeps the latest edit, while counts (reps, focus time, routine taps) from both devices add up. Deleted items stay deleted (a backup restored with sync on comes back as new items). Each round's progress and the PIN lock stay on each device. The server merges every save into your account's copy with the same rules, so devices syncing at the same moment never overwrite each other. A device that already has data asks whether to use the account's data or combine both (the same item on both keeps the higher count); either way its data is kept aside first and can be downloaded as a backup from the sync screen. Signing in happens in a pop-up, so running timers keep going.
 - **Backup & restore** (💾 in the header): Download everything as `kaizen-backup-YYYY-MM-DD.json`, and restore it on this or another device. Restoring shows what's in the file and asks before replacing anything, offers Undo afterwards, upgrades older backups, and leaves your PIN as it is.
 - **Installable PWA**: Works offline and can be installed on desktop or mobile, with a prompt when a new version is available.
 - **Responsive**: A single column with larger touch targets on phones; two columns on wider screens.
 
 ## 🔐 How your data is stored
 
-- All data lives in your browser's **localStorage**. There's no account, no Kaizen server and no tracking.
-- Each browser and device has its own copy. Turn on **Sync with Google Drive** to keep them in step (a copy then also lives in your Drive's hidden app folder), or use **Backup & restore** to move data by hand.
+- Your data lives in your browser's **localStorage** first, so Kaizen works offline. With sync on, a copy is also kept on Kaizen's server (Postgres), tied to your Google account. Without sync, nothing leaves your device.
+- Each browser and device has its own copy. Turn on **Sync your devices** to keep them in step, or use **Backup & restore** to move data by hand.
 - Clearing site data in the browser deletes everything. Keep a recent backup.
-- With sync on, a device whose data is wiped (or erased after a forgotten PIN) gets it back by signing in to Google again. That also means anyone who can use your Google account on a device can get your Kaizen data.
+- With sync on, a device whose data is wiped (or erased after a forgotten PIN) gets it back by signing in again. That also means anyone who can sign in with your Google account can get your Kaizen data.
 - Use Kaizen in one tab at a time: tabs don't see each other's changes, so the last one to save wins (with or without sync).
 - Data is **not encrypted**, and neither are backup files. The privacy lock keeps out people who pick up your device; it isn't encryption. Only a salted PBKDF2 hash of the PIN is stored, never the PIN itself.
 - The saved format is versioned and migrated automatically when the app updates, so older data and older backups keep working.
@@ -72,29 +72,46 @@ cd kaizen
 npm install
 ```
 
-3. (Optional) To try Google Drive sync, create `.env.local` with a Google OAuth client ID (Web application, with `http://localhost:5173` as an authorized JavaScript origin and the Drive API enabled):
+3. Start the development server:
 ```bash
-VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
-```
-Without it, the sync button is simply hidden. Deployments set the same variable (Vercel project settings; a GitHub Actions variable for the workflow build).
-
-4. Start the development server:
-```bash
-npm start
+npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) to view the app in your browser.
+Open [http://localhost:3000](http://localhost:3000). Everything except sync works without any setup.
+
+### Setting up sync (Google sign-in + database)
+
+Copy `.env.example` to `.env.local` and fill it in:
+
+1. **Database**: create a free Postgres database on [Neon](https://neon.tech) (or add Neon from the Vercel Marketplace, which sets `DATABASE_URL` for you). Put its connection string in `DATABASE_URL`, then create the tables:
+   ```bash
+   npm run db:migrate
+   ```
+2. **Google sign-in**: in Google Cloud Console → APIs & Services → Credentials, create an **OAuth client ID** (Web application) with these authorized redirect URIs:
+   - `http://localhost:3000/api/auth/callback/google`
+   - `https://<your-domain>/api/auth/callback/google`
+
+   Put the client ID and secret in `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. (The old Drive sync's client ID can be reused: add these redirect URIs to it. The Drive API isn't needed anymore.)
+3. **Session secret**: `npx auth secret` (or `openssl rand -base64 33`) into `AUTH_SECRET`.
+
+On Vercel, set the same variables in the project settings. Deploys run `npm run vercel-build`, which applies new migrations before building.
 
 ## 🛠️ Available Scripts
 
+### `npm run dev`
+Runs the app in development mode with hot reloading (the service worker is off in development).
+
 ### `npm start`
-Runs the app in development mode with hot module reloading.
+Serves a production build (`npm run build` first).
 
 ### `npm test`
 Runs the test suite once (CI-friendly). Use `npx vitest` for interactive watch mode.
 
 ### `npm run build`
-Builds the app for production into the `build` folder, including the PWA service worker.
+Builds the app for production into `.next`, including the PWA service worker (`public/sw.js`).
+
+### `npm run db:generate` / `npm run db:migrate`
+Writes a migration into `drizzle/` after changing `lib/db/schema.js` / applies migrations to `DATABASE_URL`.
 
 ## 🏗️ Technology Stack
 
@@ -103,12 +120,27 @@ Builds the app for production into the `build` folder, including the PWA service
 - **Styling**: CSS Modules, CSS-in-JS (via Ant Design)
 - **State Management**: React Context with `useReducer`, persisted to localStorage with versioned migrations
 - **Security**: Web Crypto API (PBKDF2) for the privacy lock PIN
-- **Build Tool**: Vite, with `vite-plugin-pwa`
+- **Framework**: Next.js (App Router); the app itself runs in the browser
+- **PWA**: Serwist (service worker, offline app shell)
+- **Server**: Next.js route handlers, Auth.js (Google sign-in), Drizzle ORM on Neon Postgres
 - **Testing**: Vitest, React Testing Library
 
 ## 📁 Project Structure
 
 ```
+app/
+├── page.jsx                   # Loads the app (browser only)
+├── layout.jsx, manifest.js    # Page shell and PWA manifest
+├── sw.js                      # Service worker (built to public/sw.js)
+├── signin/                    # Sign-in pop-up
+└── api/
+    ├── auth/[...nextauth]/    # Auth.js
+    └── sync/                  # GET / PUT the account's sync copy
+lib/
+├── db/                        # Drizzle schema and Neon connection
+├── sync-store.js              # Merges each save into the account's copy
+└── sync-repo.js               # sync_docs and users tables
+drizzle/                       # SQL migrations
 src/
 ├── components/
 │   ├── DayPicker.jsx          # Weekday picker that drives every section
@@ -136,9 +168,9 @@ src/
 │   └── privacy.jsx            # Lock state, hide on leave, re-lock timing
 ├── sync/
 │   ├── engine.js              # Records changes and merges two devices' copies
-│   ├── cycle.js               # One sync: read Drive, merge, apply, write back
-│   ├── drive.js               # The sync file in Drive's hidden app folder
-│   ├── google-auth.js         # Google sign-in (token flow, no server)
+│   ├── cycle.js               # One sync: load, merge, apply, save
+│   ├── server.js              # Calls /api/sync
+│   ├── session.js             # Sign-in pop-up and sign-out
 │   └── SyncProvider.jsx       # When to sync, status for the UI
 ├── utilities/
 │   ├── auto-tap.js            # Auto tap counts, worked out from time
@@ -149,7 +181,7 @@ src/
 │   ├── time-helper.js         # Time formatting
 │   └── useNow.js              # Re-render on a clock tick and on focus
 ├── App.jsx                    # Main layout and header buttons
-└── index.jsx                  # Entry point
+└── ClientApp.jsx              # Providers and theme around App
 ```
 
 ## 🐳 Docker Support
@@ -161,7 +193,7 @@ The project includes a Dockerfile for containerized deployment:
 docker build -t kaizen:v1.0 .
 
 # Run the container
-docker run -p 8080:80 kaizen:v1.0
+docker run -p 8080:3000 --env-file .env.local kaizen:v1.0
 ```
 
 ## 🤝 Contributing
@@ -178,7 +210,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🙏 Acknowledgments
 
-- Built with [Vite](https://vite.dev/)
+- Built with [Next.js](https://nextjs.org/)
 - UI components by [Ant Design](https://ant.design/)
 - Icons by [Ant Design Icons](https://github.com/ant-design/ant-design-icons)
 

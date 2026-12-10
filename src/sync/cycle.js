@@ -1,24 +1,19 @@
-// One sync: read the other devices' files on Drive, merge them into this
-// device, apply the result here, and write this device's own file. Safe to
-// repeat and safe to interrupt: merging is idempotent, so a sync cut off
-// halfway is simply finished by the next one. Each device only ever writes
-// its own file, so uploads can't overwrite each other.
-import { syncFileName } from "./drive";
+// One sync: read the shared copy from the server, merge it into this device,
+// apply the result here, and send this device's copy to the server, which
+// merges it into the shared one (lib/sync-store.js). Safe to repeat and safe
+// to interrupt: merging is idempotent, so a sync cut off halfway is simply
+// finished by the next one.
+import { isSyncDoc, SYNC_APP, SYNC_FORMAT } from "./doc";
 import { emptyMeta, merge, preferLarger, toShared } from "./engine";
 
-export const SYNC_APP = "kaizen-sync";
-export const SYNC_FORMAT = 1;
-// Files of devices that haven't synced for this long are folded into this
-// device's file and removed, so old phones and reinstalls don't pile up.
-export const RETIRE_AFTER_MS = 60 * 24 * 60 * 60 * 1000;
+export { SYNC_APP, SYNC_FORMAT };
 
 export const newId = () =>
   typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-const isSyncDoc = (doc) => !!doc && doc.app === SYNC_APP && typeof doc.cells === "object" && !!doc.cells;
-
 export class SyncSpaceError extends Error {}
 
+// `server` is src/sync/server.js: loadDoc() and saveDoc(doc).
 // `local` is this device:
 //   meta()                    its sync copy, up to date with the app state
 //   hasData()                 whether the app has anything in it yet
@@ -28,36 +23,22 @@ export class SyncSpaceError extends Error {}
 //                             returned: changes made here since then are kept
 //                             on top (merged, or laid on with applyChanges
 //                             when `joined`, as the result isn't built on base).
-// `join` is the user's answer when this device and Drive both have data and
-// haven't synced together before: "drive" (use Drive's) or "combine".
+// `join` is the user's answer when this device and the server both have data
+// and haven't synced together before: "server" (use the server's) or
+// "combine".
 //
 // Returns { status: "synced" | "needs-choice" | "update-app" }.
-export async function syncOnce({ token, drive, local, stateVersion, join = null, now = () => Date.now() }) {
+export async function syncOnce({ server, local, stateVersion, join = null, retried = false }) {
   const base = local.meta();
-  const ownName = syncFileName(base.deviceId);
-  const files = await drive.findSyncFiles(token);
-  const own = files.filter((file) => file.name === ownName);
-  // This device's own file is read too: it's how a device whose data was
-  // wiped gets it back (merging what it already has changes nothing).
-  const docs = [];
-  for (const file of files) {
-    const doc = await drive.downloadSyncFile(token, file.id);
-    if (!isSyncDoc(doc)) continue;
-    if (doc.format > SYNC_FORMAT || doc.stateVersion > stateVersion) return { status: "update-app" };
-    docs.push({ file, doc });
+  const stored = await server.loadDoc();
+  if (stored && isSyncDoc(stored) && (stored.format > SYNC_FORMAT || stored.stateVersion > stateVersion)) {
+    return { status: "update-app" };
   }
 
-  // Drive's data belongs to the oldest file's generation (its epoch). Files
-  // with another epoch are devices that haven't joined it yet (two devices
-  // set up at the same moment): they're left out until they do, so nobody
-  // takes in their data before they've chosen what to do with it.
-  const epoch = docs[0]?.doc.epoch ?? null;
-  const joined = docs.filter(({ doc }) => doc.epoch === epoch);
-  let remote = null;
-  if (joined.length) {
-    const combined = joined.reduce((meta, { doc }) => merge(meta, doc), emptyMeta("drive"));
-    remote = { ...toShared(combined), epoch };
-  }
+  // The server's data belongs to one generation (its epoch), set by the first
+  // device that synced. A device from another generation (or none yet) joins
+  // it, choosing what happens to its own data if it has any.
+  const remote = stored && isSyncDoc(stored) ? { ...toShared({ ...emptyMeta("server"), ...stored }), epoch: stored.epoch } : null;
 
   let meta = base;
   let joining = false;
@@ -67,10 +48,10 @@ export async function syncOnce({ token, drive, local, stateVersion, join = null,
     if (hasData && !local.keepCopy()) {
       throw new SyncSpaceError("There isn't room on this device to keep a copy of its data first. Download a backup, then try again.");
     }
-    // Joining isn't built on `base` (Drive's data, or counts adjusted by
+    // Joining isn't built on `base` (the server's data, or counts adjusted by
     // "combine"), so changes made during the sync are laid on top separately.
     joining = true;
-    meta = !hasData || join === "drive" ? { ...emptyMeta(base.deviceId), clock: base.clock } : preferLarger(base, remote);
+    meta = !hasData || join === "server" ? { ...emptyMeta(base.deviceId), clock: base.clock } : preferLarger(base, remote);
     meta = { ...merge(meta, remote), epoch: remote.epoch };
   } else if (remote) {
     meta = merge(base, remote);
@@ -79,39 +60,19 @@ export async function syncOnce({ token, drive, local, stateVersion, join = null,
   }
   local.commit(meta, { base, joined: joining });
 
-  const doc = {
+  const result = await server.saveDoc({
     app: SYNC_APP,
     format: SYNC_FORMAT,
     stateVersion,
     epoch: meta.epoch,
     deviceId: base.deviceId,
-    savedAt: new Date(now()).toISOString(),
     ...toShared(meta),
-  };
-  const [mine, ...duplicates] = own;
-  let saved = false;
-  if (mine) {
-    try {
-      await drive.updateSyncFile(token, mine.id, doc);
-      saved = true;
-    } catch (error) {
-      if (error?.status !== 404) throw error;
-    }
-  }
-  if (!saved) await drive.createSyncFile(token, ownName, doc);
-  for (const file of duplicates) await drive.deleteSyncFile(token, file.id);
-
-  // Long-silent devices of this generation: everything in their files is
-  // now in this one. Measured by Drive's clock (the newest change it has
-  // seen), not this device's, which could be wrong. The oldest file stays:
-  // it tells which generation Drive's data belongs to.
-  const newest = Math.max(...files.map((file) => Date.parse(file.modifiedTime)).filter(Number.isFinite));
-  for (const { file } of joined.slice(1)) {
-    if (file.name === ownName) continue;
-    const modified = Date.parse(file.modifiedTime);
-    if (Number.isFinite(modified) && newest - modified > RETIRE_AFTER_MS) {
-      await drive.deleteSyncFile(token, file.id).catch(() => {});
-    }
+  });
+  if (result?.status === "other-epoch") {
+    // Another device set up sync at the same moment and got there first:
+    // run again, which joins its generation (or asks, if there's data here).
+    if (retried) throw new Error("Sync couldn't finish. Try again.");
+    return syncOnce({ server, local, stateVersion, join, retried: true });
   }
   return { status: "synced" };
 }
